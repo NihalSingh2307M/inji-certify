@@ -881,14 +881,14 @@ public class CertifyIssuanceServiceImplTest {
         verify(auditWrapper).logAudit(eq(Action.VC_ISSUANCE), eq(ActionStatus.SUCCESS), any(), isNull());
     }
 
-    private static final String EXPECTED_X5U_ENDPOINT = "did:example:ldp/v1/certify/.well-known/qr-signing-cert";
+    private static final String EXPECTED_X5U_BASE_URL = "did:example:ldp/v1/certify/.well-known/qr-signing-cert";
 
     @Test
     public void getCredential_QRDataPresent_Claim169ValuesAdded() throws Exception {
         W3CJsonLD mockW3CJsonLD = issueCredentialWithClaim169Qr();
 
-        verify(mockW3CJsonLD).signQRData(eq("mappedData1"), anyString(), anyString(), anyString(), anyString(), eq(EXPECTED_X5U_ENDPOINT));
-        verify(mockW3CJsonLD).signQRData(eq("mappedData2"), anyString(), anyString(), anyString(), anyString(), eq(EXPECTED_X5U_ENDPOINT));
+        verify(mockW3CJsonLD).signQRData(eq("mappedData1"), anyString(), anyString(), anyString(), anyString(), eq(EXPECTED_X5U_BASE_URL));
+        verify(mockW3CJsonLD).signQRData(eq("mappedData2"), anyString(), anyString(), anyString(), anyString(), eq(EXPECTED_X5U_BASE_URL));
     }
 
     // Shared flow for the Claim 169 QR tests: issues one credential with two QR entries

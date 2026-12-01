@@ -130,10 +130,10 @@ public abstract class Credential{
 
     /*
      * RFC 9360: x5u must be paired with x5t in the protected header so the fetched cert is
-     * integrity protected. certificateUrl is built here as x5uEndpoint?applicationId=..&referenceId=..
-     * x5c is only a fallback when no endpoint is available.
+     * integrity protected. certificateUrl is built here as x5uBaseUrl?applicationId=..&referenceId=..
+     * x5c is only a fallback when no x5u base URL is available.
      */
-    public String signQRData(String payload, String qrSignAlgorithm, String appID, String refID, String didUrl, String x5uEndpoint) {
+    public String signQRData(String payload, String qrSignAlgorithm, String appID, String refID, String didUrl, String x5uBaseUrl) {
         CWTSignRequestDto cwtSignRequestDto = new CWTSignRequestDto();
         cwtSignRequestDto.setClaim169Payload(payload);
         cwtSignRequestDto.setApplicationId(appID);
@@ -142,8 +142,8 @@ public abstract class Credential{
         cwtSignRequestDto.setIssuer(didUrl);
 
         Map<String, Object> protectedHeaders = new HashMap<>();
-        if (StringUtils.hasText(x5uEndpoint)) {
-            protectedHeaders.put("certificateUrl", buildX5uUrl(x5uEndpoint, appID, refID));
+        if (StringUtils.hasText(x5uBaseUrl)) {
+            protectedHeaders.put("certificateUrl", buildX5uUrl(x5uBaseUrl, appID, refID));
             protectedHeaders.put("includeCertificateHash", true);
         } else {
             protectedHeaders.put("x5c", true);
@@ -157,8 +157,8 @@ public abstract class Credential{
         return coseSignResponseDto.getSignedData();
     }
 
-    private static String buildX5uUrl(String endpoint, String appID, String refID) {
-        UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(endpoint)
+    private static String buildX5uUrl(String baseUrl, String appID, String refID) {
+        UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(baseUrl)
                 .queryParam(Constants.APPLICATION_ID, appID);
         if (StringUtils.hasText(refID)) {
             builder.queryParam(Constants.REFERENCE_ID, refID);
