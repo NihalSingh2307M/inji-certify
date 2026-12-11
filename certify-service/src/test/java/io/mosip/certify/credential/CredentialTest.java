@@ -1,7 +1,6 @@
 package io.mosip.certify.credential;
 
 import io.mosip.certify.api.dto.VCResult;
-import io.mosip.certify.credential.Credential;
 import io.mosip.kernel.signature.dto.CWTSignRequestDto;
 import io.mosip.kernel.signature.dto.CoseSignResponseDto;
 import io.mosip.kernel.signature.dto.JWTSignatureResponseDto;
@@ -20,6 +19,8 @@ import static org.mockito.Mockito.*;
 
 public class CredentialTest {
 
+    private static final String X5U_BASE_URL = "https://certify.example.com/v1/certify/.well-known/qr-signing-cert";
+
     private VCFormatter mockFormatter;
     private SignatureService mockSignatureService;
     private CoseSignatureService mockCoseSignatureService;
@@ -31,7 +32,6 @@ public class CredentialTest {
         mockSignatureService = mock(SignatureService.class);
         mockCoseSignatureService = mock(CoseSignatureService.class);
 
-        // Minimal subclass of Credential to allow testing
         credential = new Credential(mockFormatter, mockSignatureService, mockCoseSignatureService) {
             @Override
             public boolean canHandle(String format) {
@@ -73,10 +73,9 @@ public class CredentialTest {
 
         CoseSignResponseDto response = new CoseSignResponseDto();
         response.setSignedData("signed.cwt.data");
-
         when(mockCoseSignatureService.cwtSign(any(CWTSignRequestDto.class))).thenReturn(response);
 
-        String result = credential.signQRData(payload, algorithm, appId, refId, didUrl);
+        String result = credential.signQRData(payload, algorithm, appId, refId, didUrl, X5U_BASE_URL, "dGh1bWI");
 
         assertEquals("signed.cwt.data", result);
 
@@ -84,15 +83,12 @@ public class CredentialTest {
         verify(mockCoseSignatureService, times(1)).cwtSign(captor.capture());
         CWTSignRequestDto sent = captor.getValue();
 
-        assertNotNull(sent);
         assertEquals(payload, sent.getClaim169Payload());
         assertEquals(algorithm, sent.getAlgorithm());
         assertEquals(appId, sent.getApplicationId());
         assertEquals(refId, sent.getReferenceId());
         assertEquals(didUrl, sent.getIssuer());
-
         assertNotNull(sent.getProtectedHeader());
-        assertTrue(Boolean.TRUE.equals(sent.getProtectedHeader().get("x5c")));
     }
 
     @Test(expected = RuntimeException.class)
@@ -100,18 +96,19 @@ public class CredentialTest {
         when(mockCoseSignatureService.cwtSign(any(CWTSignRequestDto.class)))
                 .thenThrow(new RuntimeException("cwt service failure"));
 
-        credential.signQRData("p", "alg", "app", "ref", "did");
+        credential.signQRData("p", "alg", "app", "ref", "did", X5U_BASE_URL, null);
     }
 
-    private static final String X5U_BASE_URL = "https://certify.example.com/v1/certify/.well-known/qr-signing-cert";
-
-    // Runs signQRData and returns the protected-header map sent to keymanager.
     private Map<String, Object> signQrAndCaptureProtectedHeader(String appId, String refId, String x5uBaseUrl) {
+        return signQrAndCaptureProtectedHeader(appId, refId, x5uBaseUrl, null);
+    }
+
+    private Map<String, Object> signQrAndCaptureProtectedHeader(String appId, String refId, String x5uBaseUrl, String thumbprint) {
         CoseSignResponseDto response = new CoseSignResponseDto();
         response.setSignedData("signed.cwt.data");
         when(mockCoseSignatureService.cwtSign(any(CWTSignRequestDto.class))).thenReturn(response);
 
-        credential.signQRData("payload", "ES256", appId, refId, "did:example:123", x5uBaseUrl);
+        credential.signQRData("payload", "ES256", appId, refId, "did:example:123", x5uBaseUrl, thumbprint);
 
         ArgumentCaptor<CWTSignRequestDto> captor = ArgumentCaptor.forClass(CWTSignRequestDto.class);
         verify(mockCoseSignatureService, times(1)).cwtSign(captor.capture());
@@ -119,12 +116,19 @@ public class CredentialTest {
     }
 
     @Test
-    public void testSignQRData_X5uBaseUrl_AddsUrlWithIdsAndCertHashAndDropsX5c() {
+    public void testSignQRData_AddsUrlWithIdsAndCertHash_WithoutEmbeddingCertificate() {
         Map<String, Object> header = signQrAndCaptureProtectedHeader("app-1", "ref-1", X5U_BASE_URL);
 
         assertEquals(X5U_BASE_URL + "?applicationId=app-1&referenceId=ref-1", header.get("certificateUrl"));
         assertTrue(Boolean.TRUE.equals(header.get("includeCertificateHash")));
         assertFalse(header.containsKey("x5c"));
+    }
+
+    @Test
+    public void testSignQRData_Thumbprint_PinsTheUrlToOneCertificate() {
+        Map<String, Object> header = signQrAndCaptureProtectedHeader("app-1", "ref-1", X5U_BASE_URL, "dGh1bWI");
+
+        assertEquals(X5U_BASE_URL + "?applicationId=app-1&referenceId=ref-1&x5t=dGh1bWI", header.get("certificateUrl"));
     }
 
     @Test
@@ -142,18 +146,7 @@ public class CredentialTest {
     }
 
     @Test
-    public void testSignQRData_NoEndpoint_FallsBackToX5c() {
-        Map<String, Object> header = signQrAndCaptureProtectedHeader("app-1", "ref-1", "   ");
-
-        assertTrue(Boolean.TRUE.equals(header.get("x5c")));
-        assertFalse(header.containsKey("certificateUrl"));
-        assertFalse(header.containsKey("includeCertificateHash"));
-    }
-
-    @Test
-    public void testSignQRData_KidIsRequestedWithAndWithoutEndpoint() {
-        assertTrue(Boolean.TRUE.equals(signQrAndCaptureProtectedHeader("app-1", "ref-1", null).get("kid")));
-        reset(mockCoseSignatureService);
+    public void testSignQRData_KidIsRequested() {
         assertTrue(Boolean.TRUE.equals(signQrAndCaptureProtectedHeader("app-1", "ref-1", X5U_BASE_URL).get("kid")));
     }
 
