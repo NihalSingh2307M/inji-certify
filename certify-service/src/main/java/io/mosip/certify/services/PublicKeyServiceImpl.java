@@ -42,11 +42,10 @@ import static io.mosip.certify.core.constants.Constants.ED25519_REF_ID;
 @Slf4j
 public class PublicKeyServiceImpl implements PublicKeyService {
 
-    // The four media types RFC 9360 allows an x5u URI to return.
+    // Media types served for an x5u URI (RFC 9360). usage=chain is not supported: Keymanager gives one certificate per key.
     static final String PKIX_CERT = "application/pkix-cert";
     static final String PKCS7_CERTS_ONLY = "application/pkcs7-mime; smime-type=certs-only";
     static final String COSE_X509 = "application/cose-x509";
-    static final String COSE_X509_CHAIN = "application/cose-x509; usage=chain";
 
     private final KeymanagerService keymanagerService;
 
@@ -250,7 +249,7 @@ public class PublicKeyServiceImpl implements PublicKeyService {
             byte[] der = cert.get().getEncoded();
             byte[] body = switch (mediaType.get()) {
                 case PKCS7_CERTS_ONLY -> toPkcs7CertsOnly(der);
-                case COSE_X509, COSE_X509_CHAIN -> toCborByteString(der);
+                case COSE_X509 -> toCborByteString(der);
                 default -> der;
             };
             return Optional.of(new PublicCertificateDTO(mediaType.get(), body));
@@ -328,7 +327,7 @@ public class PublicKeyServiceImpl implements PublicKeyService {
             return Optional.of(PKCS7_CERTS_ONLY);
         }
         if (a.contains(COSE_X509)) {
-            return Optional.of(a.contains("usage=chain") ? COSE_X509_CHAIN : COSE_X509);
+            return a.contains("usage=chain") ? Optional.empty() : Optional.of(COSE_X509);
         }
         return Optional.empty();
     }

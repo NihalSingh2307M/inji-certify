@@ -115,13 +115,9 @@ class PublicKeyServiceCertificateTest {
     }
 
     @Test
-    void acceptCoseX509Chain_setsUsageParam() throws Exception {
-        stubCert("APP", Optional.empty());
-
-        PublicCertificateDTO res = service.getCertificate("APP", null, null, "application/cose-x509; usage=chain").orElseThrow();
-
-        assertEquals("application/cose-x509; usage=chain", res.mediaType());
-        assertCborByteString(res.body(), testCertDer());
+    void coseX509Chain_isNotSupported() {
+        assertFalse(service.isSupportedAccept("application/cose-x509; usage=chain"));
+        assertTrue(service.getCertificate("APP", null, null, "application/cose-x509; usage=chain").isEmpty());
     }
 
     @Test
