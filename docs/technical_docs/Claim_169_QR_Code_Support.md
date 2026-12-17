@@ -210,7 +210,7 @@ sequenceDiagram
         loop For each QR data object
             CredentialAPI->>PixelPass: Generate unsigned claim169 payload
             PixelPass-->>CredentialAPI: Return unsigned claim169 payload
-            CredentialAPI->>Credential: signQRData(payload, algorithm, appID, refID, didUrl, x5uBaseUrl)
+            CredentialAPI->>Credential: signQRData(claim169Payload, qrSignAlgorithm, appID, refID, didUrl, x5uBaseUrl)
             Credential->>KeyManager: getCertificate(appID, refID)
             KeyManager-->>Credential: Return signing certificate
             Credential->>KeyManager: cwtSign(cwtSignRequest)

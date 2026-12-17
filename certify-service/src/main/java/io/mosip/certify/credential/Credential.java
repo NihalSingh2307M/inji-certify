@@ -40,7 +40,8 @@ public abstract class Credential{
 
     private final KeymanagerService keymanagerService;
 
-    // Same property and default Keymanager uses for the CWT expiry, so the min() below matches it.
+    // Reuses Keymanager's CWT expiry property and 180-day default as the upper limit
+    // for QR validity. The expireDays we send overrides Keymanager's own value.
     @Value("${mosip.kernel.keymanager.signature.cwt.exp:180}")
     private int maxQrValidityDays;
 
